@@ -52,6 +52,84 @@ public class VirtualisationFixture : IDisposable
     }
 
     [Fact]
+    public void MoveOutOfPageAtUpperBoundary()
+    {
+        var people = _generator.Take(100).ToArray();
+        _source.AddRange(people);
+        _requestSubject.OnNext(new VirtualRequest(0, 25));
+
+        _source.Move(0, 25);
+
+        _results.Exception.Should().BeNull();
+        _results.Data.Items.Should().Equal(_source.Items.Take(25));
+    }
+
+    [Fact]
+    public void MoveIntoPageAtUpperBoundary()
+    {
+        var people = _generator.Take(100).ToArray();
+        _source.AddRange(people);
+        _requestSubject.OnNext(new VirtualRequest(0, 25));
+
+        _source.Move(25, 0);
+
+        _results.Exception.Should().BeNull();
+        _results.Data.Items.Should().Equal(_source.Items.Skip(0).Take(25));
+    }
+
+    [Fact]
+    public void MoveOutOfPageAtLowerBoundary()
+    {
+        var people = _generator.Take(100).ToArray();
+        _source.AddRange(people);
+        _requestSubject.OnNext(new VirtualRequest(25, 25));
+
+        _source.Move(25, 24);
+
+        _results.Exception.Should().BeNull();
+        _results.Data.Items.Should().Equal(_source.Items.Skip(25).Take(25));
+    }
+
+    [Fact]
+    public void MoveIntoPageAtLowerBoundary()
+    {
+        var people = _generator.Take(100).ToArray();
+        _source.AddRange(people);
+        _requestSubject.OnNext(new VirtualRequest(25, 25));
+
+        _source.Move(24, 25);
+
+        _results.Exception.Should().BeNull();
+        _results.Data.Items.Should().Equal(_source.Items.Skip(25).Take(25));
+    }
+
+    [Fact]
+    public void MoveFromFirstToLastIndexInPage()
+    {
+        var people = _generator.Take(100).ToArray();
+        _source.AddRange(people);
+        _requestSubject.OnNext(new VirtualRequest(25, 25));
+
+        _source.Move(25, 49);
+
+        _results.Exception.Should().BeNull();
+        _results.Data.Items.Should().Equal(_source.Items.Skip(25).Take(25));
+    }
+
+    [Fact]
+    public void MoveFromLastToFirstIndexInPage()
+    {
+        var people = _generator.Take(100).ToArray();
+        _source.AddRange(people);
+        _requestSubject.OnNext(new VirtualRequest(25, 25));
+
+        _source.Move(49, 25);
+
+        _results.Exception.Should().BeNull();
+        _results.Data.Items.Should().Equal(_source.Items.Skip(25).Take(25));
+    }
+
+    [Fact]
     public void MoveToNextPage()
     {
         var people = _generator.Take(100).ToArray();
