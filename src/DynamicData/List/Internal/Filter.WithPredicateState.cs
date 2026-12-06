@@ -433,6 +433,9 @@ internal static partial class Filter
                         Item = change.Current
                     });
 
+                if (!isIncluded)
+                    return;
+
                 for (var i = change.CurrentIndex + 1; i < ItemStates.Count; ++i)
                 {
                     var otherItemState = ItemStates[i];
