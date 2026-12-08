@@ -31,10 +31,7 @@ internal sealed class RightJoin<TLeft, TLeftKey, TRight, TRightKey, TDestination
                 var rightShare = _right.SynchronizeSafe(queue).Publish();
 
                 var rightCache = rightShare.AsObservableCache();
-                var rightForeignCache = rightShare
-                    .Transform(static (item, key) => (item, key))
-                    .ChangeKey(pair => _rightKeySelector.Invoke(pair.item))
-                    .AsObservableCache();
+                var rightGrouped = rightShare.GroupWithImmutableState(_rightKeySelector).AsObservableCache();
 
                 var rightForeignKeysByKey = new Dictionary<TRightKey, TLeftKey>();
 
@@ -92,33 +89,33 @@ internal sealed class RightJoin<TLeft, TLeftKey, TRight, TRightKey, TDestination
                         foreach (var change in changes.ToConcreteType())
                         {
                             var left = change.Current;
-                            var right = rightForeignCache.Lookup(change.Key);
+                            var rightLookup = rightGrouped.Lookup(change.Key);
 
-                            if (right.HasValue)
+                            if (rightLookup.HasValue)
                             {
                                 switch (change.Reason)
                                 {
                                     case ChangeReason.Add:
                                     case ChangeReason.Update:
-                                        if (right.HasValue)
+                                        foreach (var keyvalue in rightLookup.Value.KeyValues)
                                         {
-                                            joinedCache.AddOrUpdate(_resultSelector(right.Value.key!, left, right.Value.item), right.Value.key);
+                                            joinedCache.AddOrUpdate(_resultSelector(keyvalue.Key, left, keyvalue.Value), keyvalue.Key);
                                         }
 
                                         break;
 
                                     case ChangeReason.Remove:
-                                        if (right.HasValue)
+                                        foreach (var keyvalue in rightLookup.Value.KeyValues)
                                         {
-                                            joinedCache.AddOrUpdate(_resultSelector(right.Value.key, Optional<TLeft>.None, right.Value.item), right.Value.key);
+                                            joinedCache.AddOrUpdate(_resultSelector(keyvalue.Key, Optional<TLeft>.None, keyvalue.Value), keyvalue.Key);
                                         }
 
                                         break;
 
                                     case ChangeReason.Refresh:
-                                        if (right.HasValue)
+                                        foreach (var key in rightLookup.Value.Keys)
                                         {
-                                            joinedCache.Refresh(right.Value.key);
+                                            joinedCache.Refresh(key);
                                         }
 
                                         break;
