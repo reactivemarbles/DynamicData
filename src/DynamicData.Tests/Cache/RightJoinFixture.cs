@@ -291,6 +291,84 @@ public class RightJoinFixture : IDisposable
     }
 
     [Fact]
+    public void UpdateLeftWithMultipleRight()
+    {
+        _left.Edit(
+            innerCache =>
+            {
+                innerCache.AddOrUpdate(new Device("Device1"));
+                innerCache.AddOrUpdate(new Device("Device2"));
+            });
+
+        _right.Edit(
+            innerCache =>
+            {
+                innerCache.AddOrUpdate(new DeviceMetaData(1,"Device1"));
+                innerCache.AddOrUpdate(new DeviceMetaData(2,"Device2"));
+                innerCache.AddOrUpdate(new DeviceMetaData(3,"Device2"));
+                innerCache.AddOrUpdate(new DeviceMetaData(4,"Device2"));
+            });
+
+        var updated = new Device("Device2");
+        _left.AddOrUpdate(updated);
+
+        _result.Data.Count.Should().Be(4);
+        _result.Data.Lookup(1).Value.Device.Value.Should().NotBeSameAs(updated);
+        _result.Data.Lookup(2).Value.Device.Value.Should().BeSameAs(updated);
+        _result.Data.Lookup(3).Value.Device.Value.Should().BeSameAs(updated);
+        _result.Data.Lookup(4).Value.Device.Value.Should().BeSameAs(updated);
+    }
+
+    [Fact]
+    public void RemoveLeftWithMultipleRight()
+    {
+        _left.Edit(
+            innerCache =>
+            {
+                innerCache.AddOrUpdate(new Device("Device1"));
+                innerCache.AddOrUpdate(new Device("Device2"));
+            });
+
+        _right.Edit(
+            innerCache =>
+            {
+                innerCache.AddOrUpdate(new DeviceMetaData(1,"Device1"));
+                innerCache.AddOrUpdate(new DeviceMetaData(2,"Device2"));
+                innerCache.AddOrUpdate(new DeviceMetaData(3,"Device2"));
+                innerCache.AddOrUpdate(new DeviceMetaData(4,"Device2"));
+            });
+
+        _left.Remove("Device2");
+
+        _result.Data.Count.Should().Be(4);
+        _result.Data.Lookup(1).Value.Device.HasValue.Should().BeTrue();
+        _result.Data.Lookup(2).Value.Device.HasValue.Should().BeFalse();
+        _result.Data.Lookup(3).Value.Device.HasValue.Should().BeFalse();
+        _result.Data.Lookup(4).Value.Device.HasValue.Should().BeFalse();
+    }
+
+    [Fact]
+    public void RemoveOneOfMultipleRightThenUpdateLeft()
+    {
+        _left.AddOrUpdate(new Device("Device1"));
+
+        _right.Edit(
+            innerCache =>
+            {
+                innerCache.AddOrUpdate(new DeviceMetaData(1,"Device1"));
+                innerCache.AddOrUpdate(new DeviceMetaData(2,"Device1"));
+            });
+
+        _right.Remove(2);
+
+        var updated = new Device("Device1");
+        _left.AddOrUpdate(updated);
+
+        _result.Data.Count.Should().Be(1);
+        _result.Data.Lookup(1).Value.Device.Value.Should().BeSameAs(updated);
+    }
+
+    [Fact]
     public void MoreRight()
     {
         _left.Edit(
